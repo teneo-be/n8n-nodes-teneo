@@ -1,0 +1,61 @@
+{
+	"name": "n8n-nodes-teneo",
+	"version": "0.1.0",
+	"description": "n8n community nodes for Teneo, the Belgian SMTP relay: send email over HTTPS and start workflows on signed delivery events",
+	"license": "MIT",
+	"homepage": "https://www.teneo.be/integrations/",
+	"keywords": [
+		"n8n-community-node-package",
+		"teneo",
+		"email",
+		"smtp",
+		"smtp-relay",
+		"webhook",
+		"deliverability"
+	],
+	"author": {
+		"name": "Teneo",
+		"email": "github@teneo.be"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/teneo-be/n8n-nodes-teneo.git"
+	},
+	"scripts": {
+		"build": "n8n-node build",
+		"build:watch": "tsc --watch",
+		"dev": "n8n-node dev",
+		"lint": "n8n-node lint",
+		"lint:fix": "n8n-node lint --fix",
+		"release": "n8n-node release",
+		"prepublishOnly": "n8n-node prerelease",
+		"test": "vitest run",
+		"typecheck": "tsc --noEmit -p tsconfig.json"
+	},
+	"files": [
+		"dist"
+	],
+	"n8n": {
+		"n8nNodesApiVersion": 1,
+		"strict": true,
+		"credentials": [
+			"dist/credentials/TeneoRelayApi.credentials.js",
+			"dist/credentials/TeneoApi.credentials.js",
+			"dist/credentials/TeneoWebhookSecretApi.credentials.js"
+		],
+		"nodes": [
+			"dist/nodes/Teneo/Teneo.node.js",
+			"dist/nodes/Teneo/TeneoTrigger.node.js"
+		]
+	},
+	"devDependencies": {
+		"@n8n/node-cli": "*",
+		"eslint": "9.39.4",
+		"prettier": "3.8.3",
+		"typescript": "5.9.3",
+		"vitest": "^3.0.0"
+	},
+	"peerDependencies": {
+		"n8n-workflow": "*"
+	}
+}
