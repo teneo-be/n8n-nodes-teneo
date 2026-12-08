@@ -167,3 +167,97 @@ describe('TeneoRelayApi credential', () => {
 		expect(cred.test.rules?.[0]).toMatchObject({ properties: { key: 'result_reason', value: 'request_error' } });
 	});
 });
+
+describe('TeneoTrigger automatic setup', () => {
+	const URL_PROD = 'https://n8n.example.com/webhook/abc/webhook';
+	const URL_TEST = 'https://n8n.example.com/webhook-test/abc/webhook';
+
+	function hookContext(staticData: Record<string, unknown>, answers: Array<{ statusCode: number; body: unknown }>, url = URL_PROD) {
+		const calls: Array<{ name: string; options: Record<string, unknown> }> = [];
+		const ctx = {
+			getNodeParameter: (name: string, fallback?: unknown) => {
+				if (name === 'webhookSetup') return 'automatic';
+				if (name === 'events') return ['message.bounced', 'message.complained'];
+				if (name === 'options') return { accounts: 'shop, orders' };
+				return fallback;
+			},
+			getNodeWebhookUrl: () => url,
+			getWorkflowStaticData: () => staticData,
+			getCredentials: async () => ({ apiKey: 'tk_live_x', consoleUrl: 'https://console.teneo.be/' }),
+			getNode: () => ({ name: 'Teneo Trigger' }),
+			getWorkflow: () => ({ name: 'Bounce alerts' }),
+			helpers: {
+				httpRequestWithAuthentication: async (name: string, options: Record<string, unknown>) => {
+					calls.push({ name, options });
+					const answer = answers.shift();
+					if (!answer) throw new Error('unexpected request');
+					return answer;
+				},
+			},
+		};
+		return { ctx, calls };
+	}
+	const hooks = new TeneoTrigger().webhookMethods.default;
+
+	it('creates the endpoint and keeps id and secret per URL', async () => {
+		const data: Record<string, unknown> = {};
+		const { ctx, calls } = hookContext(data, [{ statusCode: 201, body: { id: 'we_1', secret: 'whsec_AAAA' } }]);
+		expect(await hooks.checkExists.call(ctx as never)).toBe(false);
+		expect(await hooks.create.call(ctx as never)).toBe(true);
+		expect(calls[0].name).toBe('teneoApi');
+		expect(calls[0].options).toMatchObject({
+			method: 'POST',
+			url: 'https://console.teneo.be/api/v4/webhooks',
+			body: { url: URL_PROD, events: ['message.bounced', 'message.complained'], accounts: ['shop', 'orders'], description: 'n8n: Bounce alerts' },
+		});
+		expect((calls[0].options.headers as Record<string, string>)['Idempotency-Key']).toBeTruthy();
+		expect(data.endpoints).toEqual({ [URL_PROD]: { id: 'we_1', secret: 'whsec_AAAA' } });
+	});
+
+	it('keeps the test URL and the production URL apart', async () => {
+		const data: Record<string, unknown> = { endpoints: { [URL_PROD]: { id: 'we_1', secret: 's1' } } };
+		const { ctx } = hookContext(data, [{ statusCode: 201, body: { id: 'we_2', secret: 's2' } }, { statusCode: 204, body: '' }], URL_TEST);
+		expect(await hooks.checkExists.call(ctx as never)).toBe(false);
+		await hooks.create.call(ctx as never);
+		await hooks.delete.call(ctx as never);
+		expect(data.endpoints).toEqual({ [URL_PROD]: { id: 'we_1', secret: 's1' } });
+	});
+
+	it('checkExists forgets an endpoint that was deleted in the console (404)', async () => {
+		const data: Record<string, unknown> = { endpoints: { [URL_PROD]: { id: 'we_1', secret: 's1' } } };
+		const { ctx } = hookContext(data, [{ statusCode: 404, body: {} }]);
+		expect(await hooks.checkExists.call(ctx as never)).toBe(false);
+		expect(data.endpoints).toEqual({});
+	});
+
+	it('checkExists is true while the endpoint exists', async () => {
+		const data = { endpoints: { [URL_PROD]: { id: 'we_1', secret: 's1' } } };
+		const { ctx, calls } = hookContext(data, [{ statusCode: 200, body: { id: 'we_1' } }]);
+		expect(await hooks.checkExists.call(ctx as never)).toBe(true);
+		expect(calls[0].options).toMatchObject({ method: 'GET', url: 'https://console.teneo.be/api/v4/webhooks/we_1' });
+	});
+
+	it('delete removes the endpoint and tolerates a 404', async () => {
+		const data: Record<string, unknown> = { endpoints: { [URL_PROD]: { id: 'we_1', secret: 's1' } } };
+		const { ctx, calls } = hookContext(data, [{ statusCode: 404, body: {} }]);
+		expect(await hooks.delete.call(ctx as never)).toBe(true);
+		expect(calls[0].options).toMatchObject({ method: 'DELETE' });
+		expect(data.endpoints).toEqual({});
+	});
+
+	it('explains a refused key, a missing permission and the limit of 5', async () => {
+		for (const [status, text] of [[401, 'not accepted'], [403, "'webhooks' permission"], [409, 'at most 5']] as const) {
+			const { ctx } = hookContext({}, [{ statusCode: status, body: { error: { code: 'x', message: 'Teneo says no.' } } }]);
+			const err = (await hooks.create.call(ctx as never).catch((e: Error) => e)) as Error & { description?: string };
+			expect(err.message).toContain('Teneo says no.');
+			expect(err.description).toContain(text);
+		}
+	});
+
+	it('does not store anything when the answer has no secret', async () => {
+		const data: Record<string, unknown> = {};
+		const { ctx } = hookContext(data, [{ statusCode: 201, body: { id: 'we_1' } }]);
+		await expect(hooks.create.call(ctx as never)).rejects.toThrow();
+		expect(data.endpoints ?? {}).toEqual({});
+	});
+});
