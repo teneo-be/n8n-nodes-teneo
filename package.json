@@ -1,6 +1,6 @@
 {
 	"name": "n8n-nodes-teneo",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "n8n community nodes for Teneo, the Belgian SMTP relay: send email over HTTPS and start workflows on signed delivery events",
 	"license": "MIT",
 	"homepage": "https://www.teneo.be",
