@@ -4,7 +4,7 @@
 	"codexVersion": "1.0",
 	"categories": ["Communication"],
 	"resources": {
-		"credentialDocumentation": [{ "url": "https://www.teneo.be/integrations/" }],
-		"primaryDocumentation": [{ "url": "https://www.teneo.be/integrations/" }]
+		"credentialDocumentation": [{ "url": "https://console.teneo.be/docs/webhooks" }],
+		"primaryDocumentation": [{ "url": "https://console.teneo.be/docs/webhooks" }]
 	}
 }

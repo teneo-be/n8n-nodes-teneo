@@ -7,7 +7,7 @@ export class TeneoWebhookSecretApi implements ICredentialType {
 
 	icon: Icon = { light: 'file:../nodes/Teneo/teneo.svg', dark: 'file:../nodes/Teneo/teneo.dark.svg' };
 
-	documentationUrl = 'https://www.teneo.be/integrations/';
+	documentationUrl = 'https://console.teneo.be/docs/webhooks';
 
 	properties: INodeProperties[] = [
 		{
