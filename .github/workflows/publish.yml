@@ -81,19 +81,23 @@ jobs:
           node-version: 'lts/*'
           cache: 'npm'
 
+      - name: Use an npm that supports staged publishing (11.15.0 or later)
+        run: 'npm install -g npm@latest'
+
       - name: Install dependencies
         run: 'npm ci'
 
-      - name: Release
-        # Publishes to npm with a provenance attestation (requires id-token: write above).
-        # Lint and build run automatically as part of the release process.
-        #
-        # Option A (OIDC): leave NPM_TOKEN unset - the token step is skipped and
-        #   npm uses the OIDC exchange instead.
-        # Option B (token): set NPM_TOKEN in repo secrets - it is written to
-        #   .npmrc here before publishing.
+      - name: Lint, build and test
         run: |
-          [ -n "$NPM_TOKEN" ] && npm config set //registry.npmjs.org/:_authToken "$NPM_TOKEN"
-          npm run release
+          npm run lint
+          npm run build
+          npm test
+
+      - name: Stage the release on npm
+        # Trusted Publishing (OIDC), stage-only: this job stages the version;
+        # a maintainer approves it with 2FA on npmjs.com (Staged Packages).
+        # No NPM_TOKEN is used.
+        run: 'npm stage publish --provenance --access public'
         env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          # prepublishOnly (n8n-node prerelease) blocks a publish unless RELEASE_MODE is set.
+          RELEASE_MODE: 'true'
